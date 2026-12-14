@@ -93,7 +93,7 @@ function ProductFormFields({
   const draftImages = getEditableImages(draft);
 
   return (
-    <div className="p-6 overflow-y-auto space-y-4">
+    <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
       <div>
         <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
           Product Name *
@@ -478,9 +478,9 @@ export default function ManageProducts({ onLogout }: ManageProductsProps) {
   return (
     <div className="min-h-screen bg-slate-50 text-[#0B192C]">
       {/* Top Bar */}
-      <header className="bg-[#0B192C] text-white px-5 h-16 flex items-center justify-between shadow-sm">
-        <div className="flex items-center gap-3">
-          <span className="font-display font-bold tracking-wide text-lg">
+      <header className="bg-[#0B192C] text-white px-4 sm:px-5 py-3 min-h-16 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <span className="font-display font-bold tracking-wide text-base sm:text-lg">
             FACS <span className="text-[#E63946]">ADMIN</span>
           </span>
           <span className="text-[11px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded bg-white/10 text-slate-300">
@@ -502,13 +502,13 @@ export default function ManageProducts({ onLogout }: ManageProductsProps) {
         </button>
       </header>
 
-      <main className="max-w-6xl mx-auto p-5 md:py-8">
+      <main className="max-w-6xl mx-auto px-3 py-5 sm:p-5 md:py-8">
         {/* Quick Overview */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {summaryCards.map((card) => (
             <div
               key={card.label}
-              className="bg-white p-5 rounded-lg border border-slate-200/80 border-t-4 border-t-[#E63946] shadow-sm"
+              className="bg-white p-4 sm:p-5 rounded-lg border border-slate-200/80 border-t-4 border-t-[#E63946] shadow-sm"
             >
               <p className="text-3xl font-bold text-[#0B192C]">{card.value}</p>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mt-1">
@@ -519,7 +519,7 @@ export default function ManageProducts({ onLogout }: ManageProductsProps) {
         </div>
 
         {/* Search & Add Button */}
-        <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-between">
+        <div className="mt-6 sm:mt-8 flex flex-col sm:flex-row gap-3 justify-between">
           <div className="relative flex-1 max-w-md">
             <Search
               size={16}
@@ -537,15 +537,76 @@ export default function ManageProducts({ onLogout }: ManageProductsProps) {
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#E63946] hover:bg-[#d62828] text-white text-sm font-semibold rounded-md shadow-sm transition-colors shrink-0"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#E63946] hover:bg-[#d62828] text-white text-sm font-semibold rounded-md shadow-sm transition-colors shrink-0"
           >
             <Plus size={18} /> Add Product
           </button>
         </div>
 
+        {/* Mobile product cards */}
+        <div className="md:hidden mt-5 space-y-3">
+          {visibleProducts.length > 0 ? (
+            visibleProducts.map((product) => (
+              <article
+                key={product.id}
+                className="bg-white rounded-lg border border-slate-200 shadow-sm p-3"
+              >
+                <div className="flex items-start gap-3">
+                  <img
+                    src={product.image}
+                    alt={product.name}
+                    className="w-16 h-16 rounded-md object-cover border border-slate-200 bg-slate-100 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start gap-1.5">
+                      <h3 className="font-semibold text-sm text-[#0B192C] break-words">
+                        {product.name}
+                      </h3>
+                      {product.featured && (
+                        <Star size={14} className="text-amber-500 fill-amber-500 shrink-0 mt-0.5" aria-label="Featured product" />
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">{product.category}</p>
+                    <p className="text-sm font-semibold text-[#0B192C] mt-2">
+                      {product.contactForPrice || product.price == null
+                        ? 'Contact for Price'
+                        : `₦${product.price.toLocaleString()}`}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100">
+                  <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold border ${STATUS_STYLES[product.availability]}`}>
+                    {product.availability}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(product)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B192C] px-3 py-2 rounded hover:bg-slate-100"
+                    >
+                      <Edit2 size={14} /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDelete(product)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#E63946] px-3 py-2 rounded hover:bg-red-50"
+                    >
+                      <Trash2 size={14} /> Delete
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))
+          ) : (
+            <div className="bg-white rounded-lg border border-slate-200 py-10 px-4 text-center text-sm text-slate-500">
+              No products match &ldquo;{searchQuery}&rdquo;.
+            </div>
+          )}
+        </div>
+
         {/* Products Table */}
         <div className="mt-5 bg-white rounded-lg border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-100/80 border-b border-slate-200 text-xs uppercase tracking-wider text-slate-600">
                 <tr>
@@ -564,7 +625,7 @@ export default function ManageProducts({ onLogout }: ManageProductsProps) {
                       className="hover:bg-slate-50/80 transition-colors"
                     >
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                           <img
                             src={product.image}
                             alt={product.name}
@@ -642,17 +703,17 @@ export default function ManageProducts({ onLogout }: ManageProductsProps) {
          ========================================================= */}
       {newProduct && (
         <div
-          className="fixed inset-0 bg-[#0B192C]/60 backdrop-blur-xs grid place-items-center p-4 z-50"
+          className="fixed inset-0 bg-[#0B192C]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-product-modal-title"
         >
           <form
             onSubmit={handleCreateProduct}
-            className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden"
+            className="bg-white rounded-t-2xl sm:rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[94dvh] sm:max-h-[90vh] flex flex-col overflow-hidden"
           >
             {/* Add Header */}
-            <div className="px-6 py-4 bg-[#E63946] text-white flex items-center justify-between">
+            <div className="px-4 sm:px-6 py-4 bg-[#E63946] text-white flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <PackagePlus size={20} />
                 <div>
@@ -687,17 +748,17 @@ export default function ManageProducts({ onLogout }: ManageProductsProps) {
             />
 
             {/* Add Footer */}
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
+            <div className="px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={closeModals}
-                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-md transition-colors"
+                className="w-full sm:w-auto px-4 py-2.5 sm:py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-md transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-[#E63946] hover:bg-[#d62828] rounded-md shadow-sm transition-colors"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 sm:py-2 text-xs font-semibold text-white bg-[#E63946] hover:bg-[#d62828] rounded-md shadow-sm transition-colors"
               >
                 <Plus size={15} /> Create Product
               </button>
@@ -711,17 +772,17 @@ export default function ManageProducts({ onLogout }: ManageProductsProps) {
          ========================================================= */}
       {editingProduct && (
         <div
-          className="fixed inset-0 bg-[#0B192C]/60 backdrop-blur-xs grid place-items-center p-4 z-50"
+          className="fixed inset-0 bg-[#0B192C]/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 z-50"
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-product-modal-title"
         >
           <form
             onSubmit={handleUpdateProduct}
-            className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden"
+            className="bg-white rounded-t-2xl sm:rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[94dvh] sm:max-h-[90vh] flex flex-col overflow-hidden"
           >
             {/* Edit Header */}
-            <div className="px-6 py-4 bg-[#0B192C] text-white flex items-center justify-between">
+            <div className="px-4 sm:px-6 py-4 bg-[#0B192C] text-white flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <PencilLine size={20} className="text-[#E63946]" />
                 <div>
@@ -756,7 +817,7 @@ export default function ManageProducts({ onLogout }: ManageProductsProps) {
             />
 
             {/* Edit Footer */}
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
+            <div className="px-4 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => {
@@ -767,17 +828,17 @@ export default function ManageProducts({ onLogout }: ManageProductsProps) {
               >
                 <Trash2 size={14} /> Delete Product
               </button>
-              <div className="flex gap-3">
+              <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-3">
                 <button
                   type="button"
                   onClick={closeModals}
-                  className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-md transition-colors"
+                  className="w-full sm:w-auto px-4 py-2.5 sm:py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-md transition-colors"
                 >
                   Discard
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 text-xs font-semibold text-white bg-[#0B192C] hover:bg-[#132d4e] rounded-md shadow-sm transition-colors"
+                  className="w-full sm:w-auto px-5 py-2.5 sm:py-2 text-xs font-semibold text-white bg-[#0B192C] hover:bg-[#132d4e] rounded-md shadow-sm transition-colors"
                 >
                   Save Changes
                 </button>
