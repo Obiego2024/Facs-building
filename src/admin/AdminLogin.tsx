@@ -6,25 +6,19 @@ interface AdminLoginProps {
   onLogin: () => void;
 }
 
+const ADMIN_USERNAME = 'admin';
+const ADMIN_PASSWORD = 'facs1234';
+
 export default function AdminLogin({ onLogin }: AdminLoginProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
-  const configuredUsername = import.meta.env.VITE_ADMIN_USERNAME;
-  const configuredPassword = import.meta.env.VITE_ADMIN_PASSWORD;
-  const isConfigured = Boolean(configuredUsername && configuredPassword);
-
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!isConfigured) {
-      setError('Admin login is not configured. Set credentials in .env.local.');
-      return;
-    }
-
-    if (username !== configuredUsername || password !== configuredPassword) {
+    if (username.trim() !== ADMIN_USERNAME || password !== ADMIN_PASSWORD) {
       setError('Incorrect username or password.');
       return;
     }
@@ -45,14 +39,6 @@ export default function AdminLogin({ onLogin }: AdminLoginProps) {
         <p className="mt-2 text-center text-sm text-slate-600">
           Sign in to manage the product catalog.
         </p>
-
-        {/* {!isConfigured && (
-          <p className="mt-5 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-            Configure <code>VITE_ADMIN_USERNAME</code> and{' '}
-            <code>VITE_ADMIN_PASSWORD</code> in <code>.env.local</code>, then
-            restart the dev server.
-          </p>
-        )} */}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
@@ -125,8 +111,7 @@ export default function AdminLogin({ onLogin }: AdminLoginProps) {
         </form>
 
         <p className="mt-5 text-center text-xs text-slate-500">
-          This client-side login does not secure production
-          data.
+          This client-side login does not secure production data.
         </p>
       </section>
     </main>
