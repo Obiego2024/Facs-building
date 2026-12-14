@@ -45,9 +45,9 @@ export default function Navbar() {
           ))}
           <Link
             to="/admin"
-            className="text-sm font-semibold text-slate-600 hover:text-[#0B192C] transition-colors"
+            className=" px-5 py-2.5 text-sm font-semibold text-white bg-blue-600 hover:bg-[#d62828] transition-colors rounded-md shadow-sm"
           >
-            Admin Login
+           Login
           </Link>
           <Link
             to="/getAQuote"
@@ -86,9 +86,9 @@ export default function Navbar() {
           <Link
             to="/admin"
             onClick={() => setOpen(false)}
-            className="py-2 text-sm font-semibold text-slate-600 hover:text-[#0B192C]"
+            className="py-2 text-sm text-center font-semibold bg-blue-600 hover:bg-[#d62828] text-white rounded-md shadow transition-colors"
           >
-            Admin Login
+           Login
           </Link>
           <Link
             to="/getAQuote"

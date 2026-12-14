@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
-import { LockKeyhole } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import logo from '../assets/FACS Buildings Corporate Logo.png';
 
 interface AdminLoginProps {
   onLogin: () => void;
@@ -8,6 +9,7 @@ interface AdminLoginProps {
 export default function AdminLogin({ onLogin }: AdminLoginProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
   const configuredUsername = import.meta.env.VITE_ADMIN_USERNAME;
@@ -34,8 +36,8 @@ export default function AdminLogin({ onLogin }: AdminLoginProps) {
   return (
     <main className="min-h-screen bg-slate-50 px-5 py-16 flex items-center justify-center">
       <section className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mx-auto mb-5 grid h-12 w-12 place-items-center rounded-full bg-[#0B192C]/5 text-[#E63946]">
-          <LockKeyhole size={22} />
+        <div className="mx-auto mb-5 grid h-16 w-16 place-items-center">
+          <img src={logo} alt="FACS Buildings Corporate Logo" />
         </div>
         <h1 className="text-center text-2xl font-bold text-[#0B192C]">
           Admin Login
@@ -82,19 +84,30 @@ export default function AdminLogin({ onLogin }: AdminLoginProps) {
             >
               Password
             </label>
-            <input
-              id="admin-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                setError('');
-              }}
-              className="mt-1.5 w-full rounded-md border border-slate-300 px-3.5 py-2.5 text-sm focus:border-[#0B192C] focus:outline-none focus:ring-2 focus:ring-[#0B192C]/15"
-            />
+            <div className="relative mt-1.5">
+              <input
+                id="admin-password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setError('');
+                }}
+                className="w-full rounded-md border border-slate-300 px-3.5 py-2.5 pr-11 text-sm focus:border-[#0B192C] focus:outline-none focus:ring-2 focus:ring-[#0B192C]/15"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 right-0 inline-flex items-center px-3 text-slate-500 hover:text-[#0B192C]"
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </div>
 
           {error && (
@@ -112,7 +125,7 @@ export default function AdminLogin({ onLogin }: AdminLoginProps) {
         </form>
 
         <p className="mt-5 text-center text-xs text-slate-500">
-          Demo access only. This client-side login does not secure production
+          This client-side login does not secure production
           data.
         </p>
       </section>

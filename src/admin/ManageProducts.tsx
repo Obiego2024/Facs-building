@@ -484,7 +484,7 @@ export default function ManageProducts({ onLogout }: ManageProductsProps) {
             FACS <span className="text-[#E63946]">ADMIN</span>
           </span>
           <span className="text-[11px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded bg-white/10 text-slate-300">
-            Demo
+            welcome back
           </span>
         </div>
         <Link
