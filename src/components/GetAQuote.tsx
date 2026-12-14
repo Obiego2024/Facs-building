@@ -1,5 +1,7 @@
-import React, { useState } from "react";
-import { SEED, CATEGORIES, Product } from "../data/products"; // Update path to your products file
+import React, { useEffect, useState } from "react";
+import { CATEGORIES, type Product } from "../data/products";
+import { useProducts } from "../context/ProductContext";
+import { waLink } from "../utils/whatsapp";
 
 interface QuoteItem {
   id: string;
@@ -10,17 +12,18 @@ interface QuoteItem {
 }
 
 export const GetAQuote: React.FC = () => {
+  const { products } = useProducts();
   // Filter out "All Products" for the product dropdown
   const productCategories = CATEGORIES.filter((cat) => cat !== "All Products");
 
   // Selection state
   const [selectedCategory, setSelectedCategory] = useState<string>(productCategories[0]);
-  const filteredProducts = SEED.filter((p) => p.category === selectedCategory);
+  const filteredProducts = products.filter((p) => p.category === selectedCategory);
 
   const [selectedProductId, setSelectedProductId] = useState<string>(
     filteredProducts[0]?.id || ""
   );
-  const currentProduct: Product | undefined = SEED.find(
+  const currentProduct: Product | undefined = products.find(
     (p) => p.id === selectedProductId
   );
 
@@ -43,10 +46,27 @@ export const GetAQuote: React.FC = () => {
   const [notes, setNotes] = useState("");
   const [submitted, setSubmitted] = useState(false);
 
+  useEffect(() => {
+    document.title = "Request an Order | FACS BUILDINGS";
+  }, []);
+
+  useEffect(() => {
+    const firstInCategory = products.find((product) => product.category === selectedCategory);
+    if (!firstInCategory) {
+      setSelectedProductId("");
+      setSelectedSize("Standard");
+      return;
+    }
+    if (!products.some((product) => product.id === selectedProductId)) {
+      setSelectedProductId(firstInCategory.id);
+      setSelectedSize(firstInCategory.sizes[0] || "Standard");
+    }
+  }, [products, selectedCategory, selectedProductId]);
+
   // Update product & default size when category changes
   const handleCategoryChange = (category: string) => {
     setSelectedCategory(category);
-    const firstInCat = SEED.find((p) => p.category === category);
+    const firstInCat = products.find((p) => p.category === category);
     if (firstInCat) {
       setSelectedProductId(firstInCat.id);
       setSelectedSize(firstInCat.sizes[0] || "Standard");
@@ -56,7 +76,7 @@ export const GetAQuote: React.FC = () => {
   // Update default size when product changes
   const handleProductChange = (productId: string) => {
     setSelectedProductId(productId);
-    const prod = SEED.find((p) => p.id === productId);
+    const prod = products.find((p) => p.id === productId);
     setSelectedSize(prod?.sizes[0] || "Standard");
   };
 
@@ -140,10 +160,7 @@ export const GetAQuote: React.FC = () => {
     e.preventDefault();
     if (quoteItems.length === 0) return;
 
-    // Replace with your business WhatsApp number (include country code, e.g., 2348012345678)
-    const businessWhatsAppNumber = "2348000000000";
-    const message = encodeURIComponent(buildQuoteSummary());
-    window.open(`https://wa.me/${businessWhatsAppNumber}?text=${message}`, "_blank");
+    window.open(waLink(buildQuoteSummary()), "_blank", "noopener,noreferrer");
     setSubmitted(true);
   };
 
@@ -261,7 +278,7 @@ export const GetAQuote: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {/* Material Name */}
-          <div className="md:col-span-1.5">
+          <div className="md:col-span-2">
             <label className="block text-xs font-medium text-gray-700 mb-1">
               Material Name *
             </label>
@@ -289,7 +306,7 @@ export const GetAQuote: React.FC = () => {
           </div>
 
           {/* Quantity & Add Button */}
-          <div className="flex items-end gap-2 md:col-span-1.5">
+          <div className="flex items-end gap-2">
             <div className="w-24">
               <label className="block text-xs font-medium text-gray-700 mb-1">
                 Qty

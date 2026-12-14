@@ -1,6 +1,8 @@
 import { MessageCircle, ArrowUpRight } from "lucide-react";
+import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { getProductImages, type Product } from "../data/products";
+import { waLink, productMsg } from "../utils/whatsapp";
 
 interface ProductCardProps {
   product: Product;
@@ -9,17 +11,8 @@ interface ProductCardProps {
 
 const ProductCard = ({ product, priority = false }: ProductCardProps) => {
   const image = getProductImages(product)[0];
-  // Replace this with your actual WhatsApp business number.
-  const whatsappNumber = "234XXXXXXXXXX";
-
   const handleEnquiry = () => {
-    const message = `Hello FACS BUILDINGS, I am interested in ${product.name}. Please provide more information and your current price.`;
-
-    window.open(
-      `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`,
-      "_blank",
-      "noopener,noreferrer"
-    );
+    window.open(waLink(productMsg(product.name)), "_blank", "noopener,noreferrer");
   };
 
   const availabilityStyles = {
@@ -29,7 +22,13 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
   };
 
   return (
-    <article className="group overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-all duration-500 hover:-translate-y-1 hover:shadow-xl">
+    <motion.article
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.45 }}
+      className="group overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm transition-all duration-500 hover:-translate-y-1 hover:shadow-xl"
+    >
       <div className="relative h-64 overflow-hidden bg-gray-100">
         <Link to={`/products/${product.id}`} aria-label={`View ${product.name}`}>
           <img
@@ -95,7 +94,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
           <button
             onClick={handleEnquiry}
             disabled={product.availability === "Out of Stock"}
-            className="flex items-center gap-2 rounded-xl bg-[#0B192C] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#E63946] disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex items-center gap-2 rounded-xl bg-[#E63946] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#E63946] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <MessageCircle size={16} />
             Enquire
@@ -103,7 +102,7 @@ const ProductCard = ({ product, priority = false }: ProductCardProps) => {
           </button>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 };
 

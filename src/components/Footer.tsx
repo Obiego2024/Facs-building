@@ -67,12 +67,12 @@ export default function Footer() {
           </div>
           <div>
             <p className="font-medium text-slate-200 text-xs uppercase tracking-wide">Branch Office:</p>
-            <p className="text-xs text-slate-400">55 Murtala Muhammad Way, Lokoja, Kogi State[cite:1]</p>
+            <p className="text-xs text-slate-400">55 Murtala Muhammad Way, Lokoja, Kogi State</p>
           </div>
           <div>
             <p className="font-medium text-slate-200 text-xs uppercase tracking-wide">Phone:</p>
-            <p className="text-xs text-slate-400">09076332269</p>
-            <p className="text-xs text-slate-400 capitalize">08164040273 what'sApp</p>
+            <a href="tel:+2349076332269" className="block text-xs text-slate-400 hover:text-white">09076332269</a>
+            <a href="tel:+2348164040273" className="block text-xs text-slate-400 hover:text-white">08164040273 WhatsApp</a>
           </div>
           <a 
             className="inline-flex items-center justify-center w-full px-4 py-2 mt-2 bg-[#E63946] hover:bg-[#d62828] text-white text-xs font-semibold rounded shadow transition-colors text-center" 

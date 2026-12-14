@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Routes, Route, useLocation, Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import Navbar from './components/Navbar';
@@ -11,10 +11,16 @@ import Products from './pages/Products';
 import ProductDetails from './pages/ProductDetails';
 import Contact from './pages/Contact';
 import ManageProducts from './admin/ManageProducts';
+import AdminLogin from './admin/AdminLogin';
+
+const ADMIN_SESSION_KEY = 'facs_admin_demo_authenticated';
 
 export default function App() {
   const { pathname } = useLocation();
   const normalizedPath = pathname.toLowerCase();
+  const [adminAuthenticated, setAdminAuthenticated] = useState(
+    () => window.sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true'
+  );
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -22,10 +28,22 @@ export default function App() {
 
   // Standalone Admin Layout (no public Navbar/Footer)
   if (normalizedPath === '/admin' || normalizedPath === '/manageproducts') {
+    const login = () => {
+      window.sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+      setAdminAuthenticated(true);
+    };
+    const logout = () => {
+      window.sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      setAdminAuthenticated(false);
+    };
+    const adminPage = adminAuthenticated
+      ? <ManageProducts onLogout={logout} />
+      : <AdminLogin onLogin={login} />;
+
     return (
       <Routes>
-        <Route path="/admin" element={<ManageProducts />} />
-        <Route path="/manageproducts" element={<ManageProducts />} />
+        <Route path="/admin" element={adminPage} />
+        <Route path="/manageproducts" element={adminPage} />
       </Routes>
     );
   }

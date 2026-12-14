@@ -4,6 +4,20 @@
 @tailwind utilities;
 /* stylelint-enable at-rule-no-unknown */
 
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  overflow-x: hidden;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
 @layer base {
   body {
     font-family: 'Manrope', sans-serif;

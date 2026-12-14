@@ -1,5 +1,5 @@
-// Demo admin: NOT secure. Anyone can open /admin. Use real authentication with a backend in production.
-import { useState, ChangeEvent, FormEvent } from 'react';
+// Client-side demo gate only; production access control must be enforced by a backend.
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -12,6 +12,8 @@ import {
   ExternalLink,
   Upload,
   Link as LinkIcon,
+  PackagePlus,
+  PencilLine,
 } from 'lucide-react';
 import { useProducts } from '../context/ProductContext';
 import { CATEGORIES } from '../data/categories';
@@ -20,26 +22,34 @@ import { getProductImages, placeholder, type Product } from '../data/products';
 const MAX_PRODUCT_IMAGES = 20;
 const MAX_IMAGE_SIZE = 500_000;
 
+const STATUS_STYLES: Record<Product['availability'], string> = {
+  'In Stock': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Limited: 'bg-amber-50 text-amber-700 border-amber-200',
+  'Out of Stock': 'bg-red-50 text-[#E63946] border-red-200',
+};
+
 const readImageFile = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        resolve(reader.result);
-      } else {
-        reject(new Error('Could not read this image.'));
-      }
-    };
+    reader.onload = () =>
+      typeof reader.result === 'string'
+        ? resolve(reader.result)
+        : reject(new Error('Could not read this image.'));
     reader.onerror = () => reject(new Error('Could not read this image.'));
     reader.readAsDataURL(file);
   });
 
-const getEditableImages = (product: Product): string[] =>
-  getProductImages(product).filter(
-    (image) =>
-      image !== placeholder('New Product') &&
-      image !== placeholder(product.name || 'New Product')
+const getEditableImages = (product: Product): string[] => {
+  const defaultPlaceholder = placeholder('New Product');
+  const namedPlaceholder = placeholder(product.name || 'New Product');
+  return getProductImages(product).filter(
+    (img) => img !== defaultPlaceholder && img !== namedPlaceholder
   );
+};
+
+interface ManageProductsProps {
+  onLogout: () => void;
+}
 
 const createBlankProduct = (): Product => ({
   id: crypto.randomUUID(),
@@ -56,129 +66,418 @@ const createBlankProduct = (): Product => ({
   createdAt: Date.now(),
 });
 
-export default function ManageProducts() {
-  const { products, upsert, remove } = useProducts();
-  const [ed, setEd] = useState<Product | null>(null);
-  const [sizesInput, setSizesInput] = useState('');
-  const [urlInput, setUrlInput] = useState('');
-  const [q, setQ] = useState('');
+interface ProductFieldsProps {
+  draft: Product;
+  setDraft: React.Dispatch<React.SetStateAction<Product | null>>;
+  sizesText: string;
+  setSizesText: (val: string) => void;
+  imageUrl: string;
+  setImageUrl: (val: string) => void;
+  onFileUpload: (e: ChangeEvent<HTMLInputElement>) => void;
+  onAddUrl: () => void;
+  onRemoveImage: (index: number) => void;
+}
 
-  const openEditor = (product: Product) => {
-    setEd({ ...product });
-    setSizesInput(product.sizes.join(', '));
-    setUrlInput('');
+/** Shared form inputs used inside the Add and Edit modals */
+function ProductFormFields({
+  draft,
+  setDraft,
+  sizesText,
+  setSizesText,
+  imageUrl,
+  setImageUrl,
+  onFileUpload,
+  onAddUrl,
+  onRemoveImage,
+}: ProductFieldsProps) {
+  const draftImages = getEditableImages(draft);
+
+  return (
+    <div className="p-6 overflow-y-auto space-y-4">
+      <div>
+        <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
+          Product Name *
+        </label>
+        <input
+          type="text"
+          required
+          placeholder="e.g. 60x60 Royal Marble Floor Tile"
+          className="mt-1.5 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:border-[#0B192C]"
+          value={draft.name}
+          onChange={(e) => setDraft({ ...draft, name: e.target.value })}
+        />
+      </div>
+
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
+            Category
+          </label>
+          <select
+            className="mt-1.5 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:border-[#0B192C]"
+            value={draft.category}
+            onChange={(e) => setDraft({ ...draft, category: e.target.value })}
+          >
+            {CATEGORIES.map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
+            Availability
+          </label>
+          <select
+            className="mt-1.5 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:border-[#0B192C]"
+            value={draft.availability}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                availability: e.target.value as Product['availability'],
+              })
+            }
+          >
+            <option value="In Stock">In Stock</option>
+            <option value="Limited">Limited</option>
+            <option value="Out of Stock">Out of Stock</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
+          Description
+        </label>
+        <textarea
+          rows={3}
+          placeholder="Brief product details, finish, or usage..."
+          className="mt-1.5 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:border-[#0B192C]"
+          value={draft.description}
+          onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+        />
+      </div>
+
+      <div>
+        <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
+          Available Sizes (separate with commas)
+        </label>
+        <input
+          type="text"
+          placeholder="e.g. 60x60cm, 80x80cm, 25kg bag"
+          className="mt-1.5 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:border-[#0B192C]"
+          value={sizesText}
+          onChange={(e) => setSizesText(e.target.value)}
+        />
+      </div>
+
+      {/* Price & Home Page Options */}
+      <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <label className="inline-flex items-center gap-2 text-sm font-medium text-[#0B192C] cursor-pointer">
+            <input
+              type="checkbox"
+              className="rounded text-[#E63946] focus:ring-[#E63946]"
+              checked={draft.contactForPrice}
+              onChange={(e) =>
+                setDraft({ ...draft, contactForPrice: e.target.checked })
+              }
+            />
+            Contact for Price
+          </label>
+
+          <label className="inline-flex items-center gap-2 text-sm font-medium text-[#0B192C] cursor-pointer">
+            <input
+              type="checkbox"
+              className="rounded text-[#E63946] focus:ring-[#E63946]"
+              checked={draft.featured}
+              onChange={(e) => setDraft({ ...draft, featured: e.target.checked })}
+            />
+            Feature on Home Page
+          </label>
+        </div>
+
+        {!draft.contactForPrice && (
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
+              Unit Price (₦)
+            </label>
+            <input
+              type="number"
+              min={0}
+              placeholder="e.g. 12500"
+              className="mt-1 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:border-[#0B192C]"
+              value={draft.price ?? ''}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  price: e.target.value === '' ? null : Number(e.target.value),
+                })
+              }
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Product Images */}
+      <div>
+        <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C] mb-1.5">
+          Product Images (Up to {MAX_PRODUCT_IMAGES}, max 500 KB each)
+        </label>
+
+        {draftImages.length > 0 && (
+          <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 mb-3">
+            {draftImages.map((img, index) => (
+              <div key={`${img}-${index}`} className="relative aspect-square">
+                <img
+                  src={img}
+                  alt={`Preview ${index + 1}`}
+                  className="w-full h-full rounded-md object-cover border border-slate-200 bg-slate-100"
+                />
+                {index === 0 && (
+                  <span className="absolute left-1 bottom-1 rounded bg-[#0B192C]/85 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    Main
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onRemoveImage(index)}
+                  aria-label={`Remove image ${index + 1}`}
+                  className="absolute right-1 top-1 rounded-full bg-white/90 p-1 text-slate-700 hover:text-red-600 shadow"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="space-y-3">
+          <label className="flex items-center justify-center gap-2 px-4 py-3 border border-dashed border-slate-300 hover:border-[#0B192C] rounded-md text-xs font-semibold text-slate-600 hover:text-[#0B192C] cursor-pointer transition-colors">
+            <Upload size={16} />
+            <span>
+              Upload Photos ({draftImages.length}/{MAX_PRODUCT_IMAGES})
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={onFileUpload}
+            />
+          </label>
+
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <LinkIcon
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="url"
+                placeholder="Or paste an image link..."
+                className="w-full pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-md text-xs focus:outline-none focus:border-[#0B192C]"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={onAddUrl}
+              className="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-md transition"
+            >
+              Add Link
+            </button>
+          </div>
+        </div>
+
+        <p className="mt-2 text-xs text-slate-500">
+          The first photo becomes the main image, and shoppers can view all of them on the product page.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export default function ManageProducts({ onLogout }: ManageProductsProps) {
+  const { products, upsert, remove } = useProducts();
+
+  // Separate states for Add vs Edit modals
+  const [newProduct, setNewProduct] = useState<Product | null>(null);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+
+  const [sizesText, setSizesText] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Active draft helper (points to whichever modal is currently open)
+  const activeDraft = newProduct ?? editingProduct;
+  const setActiveDraft: React.Dispatch<React.SetStateAction<Product | null>> = (
+    updater
+  ) => {
+    if (newProduct) setNewProduct(updater);
+    else if (editingProduct) setEditingProduct(updater);
   };
 
-  const handleImageUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+  const openAddModal = () => {
+    setEditingProduct(null);
+    setNewProduct(createBlankProduct());
+    setSizesText('');
+    setImageUrl('');
+  };
+
+  const openEditModal = (product: Product) => {
+    setNewProduct(null);
+    setEditingProduct({ ...product });
+    setSizesText(product.sizes.join(', '));
+    setImageUrl('');
+  };
+
+  const closeModals = () => {
+    setNewProduct(null);
+    setEditingProduct(null);
+    setImageUrl('');
+  };
+
+  const appendImages = (incoming: string[]) => {
+    setActiveDraft((prev) => {
+      if (!prev) return null;
+      const merged = [...getEditableImages(prev), ...incoming].slice(
+        0,
+        MAX_PRODUCT_IMAGES
+      );
+      return { ...prev, image: merged[0] ?? '', images: merged };
+    });
+  };
+
+  const onFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.currentTarget.files ?? []);
     e.currentTarget.value = '';
-    if (files.length === 0 || !ed) return;
+    if (!files.length || !activeDraft) return;
 
-    if (files.some((file) => !file.type.startsWith('image/'))) {
-      toast.error('Choose a valid image file.');
+    if (files.some((f) => !f.type.startsWith('image/'))) {
+      toast.error('Please pick image files only.');
+      return;
+    }
+    if (files.some((f) => f.size > MAX_IMAGE_SIZE)) {
+      toast.error('Each image must be 500 KB or smaller.');
       return;
     }
 
-    if (files.some((file) => file.size > MAX_IMAGE_SIZE)) {
-      toast.error('Each image must be under 500 KB.');
+    const currentCount = getEditableImages(activeDraft).length;
+    if (currentCount + files.length > MAX_PRODUCT_IMAGES) {
+      toast.error(`You can add up to ${MAX_PRODUCT_IMAGES} images per product.`);
       return;
     }
 
-    const currentImages = getEditableImages(ed);
-    if (currentImages.length + files.length > MAX_PRODUCT_IMAGES) {
-      toast.error(`A product can have up to ${MAX_PRODUCT_IMAGES} images.`);
-      return;
-    }
-
-    const productId = ed.id;
     try {
-      const newImages = await Promise.all(files.map(readImageFile));
-      setEd((prev) => {
-        if (!prev || prev.id !== productId) return prev;
-        const images = [...getEditableImages(prev), ...newImages].slice(
-          0,
-          MAX_PRODUCT_IMAGES
-        );
-        return { ...prev, image: images[0], images };
-      });
-      toast.success(`${files.length} image(s) uploaded!`);
+      const dataUrls = await Promise.all(files.map(readImageFile));
+      appendImages(dataUrls);
+      toast.success(
+        files.length === 1 ? 'Image added!' : `${files.length} images added!`
+      );
     } catch {
-      toast.error('Could not read these images. Please try again.');
+      toast.error('Could not load those images. Try again.');
     }
   };
 
-  const handleAddImageUrl = () => {
-    if (!urlInput.trim() || !ed) return;
+  const onAddUrl = () => {
+    const trimmed = imageUrl.trim();
+    if (!trimmed || !activeDraft) return;
 
-    const currentImages = getEditableImages(ed);
-    if (currentImages.length >= MAX_PRODUCT_IMAGES) {
-      toast.error(`A product can have up to ${MAX_PRODUCT_IMAGES} images.`);
+    if (getEditableImages(activeDraft).length >= MAX_PRODUCT_IMAGES) {
+      toast.error(`You can add up to ${MAX_PRODUCT_IMAGES} images per product.`);
       return;
     }
 
-    const images = [...currentImages, urlInput.trim()].slice(0, MAX_PRODUCT_IMAGES);
-    setEd({ ...ed, image: images[0], images });
-    setUrlInput('');
-    toast.success('Image URL added!');
+    appendImages([trimmed]);
+    setImageUrl('');
+    toast.success('Image link added!');
   };
 
-  const handleSave = (e: FormEvent) => {
-    e.preventDefault();
-    if (!ed) return;
+  const onRemoveImage = (indexToRemove: number) => {
+    setActiveDraft((prev) => {
+      if (!prev) return null;
+      const remaining = getEditableImages(prev).filter(
+        (_, idx) => idx !== indexToRemove
+      );
+      return { ...prev, image: remaining[0] ?? '', images: remaining };
+    });
+  };
 
-    if (!ed.name.trim()) {
-      toast.error('Enter a product name.');
-      return;
+  const buildSanitizedProduct = (draft: Product): Product | null => {
+    const cleanName = draft.name.trim();
+    if (!cleanName) {
+      toast.error('Please enter a product name.');
+      return null;
     }
 
-    const parsedSizes = sizesInput
+    const sizes = sizesText
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    const images = getEditableImages(ed).slice(0, MAX_PRODUCT_IMAGES);
-    const productImages = images.length
-      ? images
-      : [placeholder(ed.name.trim() || 'New Product')];
 
-    upsert({
-      ...ed,
-      name: ed.name.trim(),
-      description: ed.description.trim(),
-      image: productImages[0],
-      images: productImages,
-      sizes: parsedSizes,
-      price: ed.contactForPrice ? null : ed.price,
-    });
+    const images = getEditableImages(draft).slice(0, MAX_PRODUCT_IMAGES);
+    const finalImages = images.length ? images : [placeholder(cleanName)];
 
-    toast.success('Product saved.');
-    setEd(null);
+    return {
+      ...draft,
+      name: cleanName,
+      description: draft.description.trim(),
+      image: finalImages[0],
+      images: finalImages,
+      sizes,
+      price: draft.contactForPrice ? null : draft.price,
+    };
   };
 
-  const filteredProducts = products.filter((p) =>
-    p.name.toLowerCase().includes(q.trim().toLowerCase())
+  // 1. Dedicated handler for Creating a New Product
+  const handleCreateProduct = (e: FormEvent) => {
+    e.preventDefault();
+    if (!newProduct) return;
+
+    const created = buildSanitizedProduct(newProduct);
+    if (!created) return;
+
+    upsert({ ...created, createdAt: Date.now() });
+    toast.success(`"${created.name}" added to inventory!`);
+    closeModals();
+  };
+
+  // 2. Dedicated handler for Updating an Existing Product
+  const handleUpdateProduct = (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingProduct) return;
+
+    const updated = buildSanitizedProduct(editingProduct);
+    if (!updated) return;
+
+    upsert(updated);
+    toast.success(`Changes to "${updated.name}" saved!`);
+    closeModals();
+  };
+
+  const onDelete = (product: Product) => {
+    if (!window.confirm(`Remove "${product.name}" from inventory?`)) return;
+    remove(product.id);
+    toast.success('Product removed.');
+  };
+
+  const visibleProducts = products.filter((p) =>
+    p.name.toLowerCase().includes(searchQuery.trim().toLowerCase())
   );
 
-  const stats = [
+  const summaryCards = [
     { label: 'Total Products', value: products.length },
     { label: 'Categories', value: CATEGORIES.length },
     { label: 'Featured Items', value: products.filter((p) => p.featured).length },
   ];
-  const editorImages = ed ? getEditableImages(ed) : [];
-
-  const statusBadge = (status: Product['availability']) => {
-    switch (status) {
-      case 'In Stock':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-      case 'Limited':
-        return 'bg-amber-50 text-amber-700 border-amber-200';
-      case 'Out of Stock':
-        return 'bg-red-50 text-[#E63946] border-red-200';
-    }
-  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-[#0B192C]">
-      {/* Admin Top Bar */}
+      {/* Top Bar */}
       <header className="bg-[#0B192C] text-white px-5 h-16 flex items-center justify-between shadow-sm">
         <div className="flex items-center gap-3">
           <span className="font-display font-bold tracking-wide text-lg">
@@ -194,25 +493,32 @@ export default function ManageProducts() {
         >
           View Live Site <ExternalLink size={14} />
         </Link>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="text-xs sm:text-sm font-semibold text-slate-200 hover:text-white transition-colors"
+        >
+          Log Out
+        </button>
       </header>
 
       <main className="max-w-6xl mx-auto p-5 md:py-8">
-        {/* Summary Stats */}
+        {/* Quick Overview */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {stats.map((s) => (
+          {summaryCards.map((card) => (
             <div
-              key={s.label}
+              key={card.label}
               className="bg-white p-5 rounded-lg border border-slate-200/80 border-t-4 border-t-[#E63946] shadow-sm"
             >
-              <p className="text-3xl font-bold text-[#0B192C]">{s.value}</p>
+              <p className="text-3xl font-bold text-[#0B192C]">{card.value}</p>
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 mt-1">
-                {s.label}
+                {card.label}
               </p>
             </div>
           ))}
         </div>
 
-        {/* Search & Add Action Bar */}
+        {/* Search & Add Button */}
         <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-between">
           <div className="relative flex-1 max-w-md">
             <Search
@@ -222,22 +528,22 @@ export default function ManageProducts() {
             <input
               type="text"
               className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-md text-sm text-[#0B192C] placeholder:text-slate-400 focus:outline-none focus:border-[#0B192C] focus:ring-2 focus:ring-[#0B192C]/15 transition-colors"
-              placeholder="Search inventory by product name..."
+              placeholder="Search products by name..."
               aria-label="Search products"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
           <button
             type="button"
-            onClick={() => openEditor(createBlankProduct())}
+            onClick={openAddModal}
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#E63946] hover:bg-[#d62828] text-white text-sm font-semibold rounded-md shadow-sm transition-colors shrink-0"
           >
             <Plus size={18} /> Add Product
           </button>
         </div>
 
-        {/* Products Inventory Table */}
+        {/* Products Table */}
         <div className="mt-5 bg-white rounded-lg border border-slate-200/80 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
@@ -251,20 +557,23 @@ export default function ManageProducts() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/80">
-                {filteredProducts.length > 0 ? (
-                  filteredProducts.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                {visibleProducts.length > 0 ? (
+                  visibleProducts.map((product) => (
+                    <tr
+                      key={product.id}
+                      className="hover:bg-slate-50/80 transition-colors"
+                    >
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
                           <img
-                            src={p.image}
-                            alt={p.name}
+                            src={product.image}
+                            alt={product.name}
                             className="w-10 h-10 rounded object-cover border border-slate-200 bg-slate-100 shrink-0"
                           />
                           <div>
                             <div className="font-semibold text-[#0B192C] flex items-center gap-1.5">
-                              <span>{p.name}</span>
-                              {p.featured && (
+                              <span>{product.name}</span>
+                              {product.featured && (
                                 <Star
                                   size={14}
                                   className="text-amber-500 fill-amber-500 shrink-0"
@@ -272,47 +581,42 @@ export default function ManageProducts() {
                                 />
                               )}
                             </div>
-                            {p.sizes.length > 0 && (
+                            {product.sizes.length > 0 && (
                               <p className="text-xs text-slate-500 mt-0.5">
-                                {p.sizes.join(', ')}
+                                {product.sizes.join(', ')}
                               </p>
                             )}
                           </div>
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-slate-600 font-medium">
-                        {p.category}
+                        {product.category}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-[#0B192C]">
-                        {p.contactForPrice || p.price == null
+                        {product.contactForPrice || product.price == null
                           ? 'Contact for Price'
-                          : `₦${p.price.toLocaleString()}`}
+                          : `₦${product.price.toLocaleString()}`}
                       </td>
                       <td className="py-3.5 px-4">
                         <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusBadge(
-                            p.availability
-                          )}`}
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                            STATUS_STYLES[product.availability]
+                          }`}
                         >
-                          {p.availability}
+                          {product.availability}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => openEditor(p)}
+                          onClick={() => openEditModal(product)}
                           className="inline-flex items-center gap-1 text-xs font-semibold text-[#0B192C] hover:text-[#E63946] px-2.5 py-1.5 rounded hover:bg-slate-100 transition-colors mr-1"
                         >
                           <Edit2 size={14} /> Edit
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            if (window.confirm(`Delete "${p.name}"?`)) {
-                              remove(p.id);
-                              toast.success('Product deleted.');
-                            }
-                          }}
+                          onClick={() => onDelete(product)}
                           className="inline-flex items-center gap-1 text-xs font-semibold text-[#E63946] hover:bg-red-50 px-2.5 py-1.5 rounded transition-colors"
                         >
                           <Trash2 size={14} /> Delete
@@ -323,7 +627,7 @@ export default function ManageProducts() {
                 ) : (
                   <tr>
                     <td colSpan={5} className="py-12 text-center text-slate-500">
-                      No products match "{q}".
+                      No products match &ldquo;{searchQuery}&rdquo;.
                     </td>
                   </tr>
                 )}
@@ -333,269 +637,151 @@ export default function ManageProducts() {
         </div>
       </main>
 
-      {/* Add / Edit Product Modal */}
-      {ed && (
+      {/* =========================================================
+          FORM 1: ADD NEW PRODUCT MODAL
+         ========================================================= */}
+      {newProduct && (
         <div
           className="fixed inset-0 bg-[#0B192C]/60 backdrop-blur-xs grid place-items-center p-4 z-50"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="modal-title"
+          aria-labelledby="add-product-modal-title"
         >
           <form
-            onSubmit={handleSave}
+            onSubmit={handleCreateProduct}
             className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden"
           >
-            {/* Modal Header */}
-            <div className="px-6 py-4 bg-[#0B192C] text-white flex items-center justify-between">
-              <h2 id="modal-title" className="text-lg font-bold">
-                {products.some((p) => p.id === ed.id) ? 'Edit Product' : 'Add New Product'}
-              </h2>
+            {/* Add Header */}
+            <div className="px-6 py-4 bg-[#E63946] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <PackagePlus size={20} />
+                <div>
+                  <h2 id="add-product-modal-title" className="text-lg font-bold leading-tight">
+                    Add New Product
+                  </h2>
+                  <p className="text-xs text-red-100">
+                    Create a new listing in your store catalog
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => setEd(null)}
-                aria-label="Close modal"
-                className="text-slate-300 hover:text-white transition-colors"
+                onClick={closeModals}
+                aria-label="Close add product modal"
+                className="text-red-100 hover:text-white transition-colors"
               >
                 <X size={20} />
               </button>
             </div>
 
-            {/* Modal Body */}
-            <div className="p-6 overflow-y-auto space-y-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
-                  Product Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. 60x60 Royal Marble Floor Tile"
-                  className="mt-1.5 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:border-[#0B192C]"
-                  value={ed.name}
-                  onChange={(e) => setEd({ ...ed, name: e.target.value })}
-                />
-              </div>
+            <ProductFormFields
+              draft={newProduct}
+              setDraft={setNewProduct}
+              sizesText={sizesText}
+              setSizesText={setSizesText}
+              imageUrl={imageUrl}
+              setImageUrl={setImageUrl}
+              onFileUpload={onFileUpload}
+              onAddUrl={onAddUrl}
+              onRemoveImage={onRemoveImage}
+            />
 
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
-                    Category
-                  </label>
-                  <select
-                    className="mt-1.5 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:border-[#0B192C]"
-                    value={ed.category}
-                    onChange={(e) => setEd({ ...ed, category: e.target.value })}
-                  >
-                    {CATEGORIES.map((c) => (
-                      <option key={c.name} value={c.name}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
-                    Availability
-                  </label>
-                  <select
-                    className="mt-1.5 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:border-[#0B192C]"
-                    value={ed.availability}
-                    onChange={(e) =>
-                      setEd({
-                        ...ed,
-                        availability: e.target.value as Product['availability'],
-                      })
-                    }
-                  >
-                    <option value="In Stock">In Stock</option>
-                    <option value="Limited">Limited</option>
-                    <option value="Out of Stock">Out of Stock</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
-                  Description
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Brief product details, finish, or usage..."
-                  className="mt-1.5 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:border-[#0B192C]"
-                  value={ed.description}
-                  onChange={(e) => setEd({ ...ed, description: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
-                  Available Sizes (comma separated)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. 60x60cm, 80x80cm, 25kg bag"
-                  className="mt-1.5 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:border-[#0B192C]"
-                  value={sizesInput}
-                  onChange={(e) => setSizesInput(e.target.value)}
-                />
-              </div>
-
-              {/* Pricing & Featured Toggles */}
-              <div className="p-3.5 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <label className="inline-flex items-center gap-2 text-sm font-medium text-[#0B192C] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      className="rounded text-[#E63946] focus:ring-[#E63946]"
-                      checked={ed.contactForPrice}
-                      onChange={(e) =>
-                        setEd({ ...ed, contactForPrice: e.target.checked })
-                      }
-                    />
-                    Contact for Price
-                  </label>
-
-                  <label className="inline-flex items-center gap-2 text-sm font-medium text-[#0B192C] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      className="rounded text-[#E63946] focus:ring-[#E63946]"
-                      checked={ed.featured}
-                      onChange={(e) => setEd({ ...ed, featured: e.target.checked })}
-                    />
-                    Feature on Home Page
-                  </label>
-                </div>
-
-                {!ed.contactForPrice && (
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C]">
-                      Unit Price (₦)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      placeholder="e.g. 12500"
-                      className="mt-1 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-md text-sm focus:outline-none focus:border-[#0B192C]"
-                      value={ed.price ?? ''}
-                      onChange={(e) =>
-                        setEd({
-                          ...ed,
-                          price: e.target.value === '' ? null : Number(e.target.value),
-                        })
-                      }
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Image Upload, Direct URL & Previews */}
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wide text-[#0B192C] mb-1.5">
-                  Product Images (Up to {MAX_PRODUCT_IMAGES}, max 500 KB each)
-                </label>
-
-                {editorImages.length > 0 && (
-                  <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 mb-3">
-                    {editorImages.map((image, index) => (
-                      <div key={`${image}-${index}`} className="relative aspect-square">
-                        <img
-                          src={image}
-                          alt={`Product image ${index + 1}`}
-                          className="w-full h-full rounded-md object-cover border border-slate-200 bg-slate-100"
-                        />
-                        {index === 0 && (
-                          <span className="absolute left-1 bottom-1 rounded bg-[#0B192C]/85 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                            Main
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setEd((prev) => {
-                              if (!prev) return null;
-                              const images = getEditableImages(prev).filter(
-                                (_, imageIndex) => imageIndex !== index
-                              );
-                              return {
-                                ...prev,
-                                image: images[0] ?? '',
-                                images,
-                              };
-                            })
-                          }
-                          aria-label={`Remove image ${index + 1}`}
-                          className="absolute right-1 top-1 rounded-full bg-white/90 p-1 text-slate-700 hover:text-red-600 shadow"
-                        >
-                          <X size={12} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="space-y-3">
-                  {/* File Upload Option */}
-                  <label className="flex items-center justify-center gap-2 px-4 py-3 border border-dashed border-slate-300 hover:border-[#0B192C] rounded-md text-xs font-semibold text-slate-600 hover:text-[#0B192C] cursor-pointer transition-colors">
-                    <Upload size={16} />
-                    <span>
-                      Upload Image Files ({editorImages.length}/{MAX_PRODUCT_IMAGES})
-                    </span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      className="hidden"
-                      onChange={handleImageUpload}
-                    />
-                  </label>
-
-                  {/* Direct Image URL Option */}
-                  <div className="flex gap-2">
-                    <div className="relative flex-1">
-                      <LinkIcon
-                        size={14}
-                        className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                      />
-                      <input
-                        type="url"
-                        placeholder="Or paste image URL here..."
-                        className="w-full pl-9 pr-3 py-2 bg-white border border-slate-300 rounded-md text-xs focus:outline-none focus:border-[#0B192C]"
-                        value={urlInput}
-                        onChange={(e) => setUrlInput(e.target.value)}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleAddImageUrl}
-                      className="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-md transition"
-                    >
-                      Add URL
-                    </button>
-                  </div>
-                </div>
-
-                <p className="mt-2 text-xs text-slate-500">
-                  Customers can browse these images on the product details page.
-                </p>
-              </div>
-            </div>
-
-            {/* Modal Footer */}
+            {/* Add Footer */}
             <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setEd(null)}
+                onClick={closeModals}
                 className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-md transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 text-xs font-semibold text-white bg-[#0B192C] hover:bg-[#132d4e] rounded-md shadow-sm transition-colors"
+                className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold text-white bg-[#E63946] hover:bg-[#d62828] rounded-md shadow-sm transition-colors"
               >
-                Save Product
+                <Plus size={15} /> Create Product
               </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* =========================================================
+          FORM 2: EDIT EXISTING PRODUCT MODAL
+         ========================================================= */}
+      {editingProduct && (
+        <div
+          className="fixed inset-0 bg-[#0B192C]/60 backdrop-blur-xs grid place-items-center p-4 z-50"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-product-modal-title"
+        >
+          <form
+            onSubmit={handleUpdateProduct}
+            className="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden"
+          >
+            {/* Edit Header */}
+            <div className="px-6 py-4 bg-[#0B192C] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <PencilLine size={20} className="text-[#E63946]" />
+                <div>
+                  <h2 id="edit-product-modal-title" className="text-lg font-bold leading-tight">
+                    Edit Product
+                  </h2>
+                  <p className="text-xs text-slate-300">
+                    Updating ID: {editingProduct.id.slice(0, 8)}...
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeModals}
+                aria-label="Close edit product modal"
+                className="text-slate-300 hover:text-white transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <ProductFormFields
+              draft={editingProduct}
+              setDraft={setEditingProduct}
+              sizesText={sizesText}
+              setSizesText={setSizesText}
+              imageUrl={imageUrl}
+              setImageUrl={setImageUrl}
+              onFileUpload={onFileUpload}
+              onAddUrl={onAddUrl}
+              onRemoveImage={onRemoveImage}
+            />
+
+            {/* Edit Footer */}
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  onDelete(editingProduct);
+                  closeModals();
+                }}
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-[#E63946] hover:bg-red-50 rounded-md transition-colors"
+              >
+                <Trash2 size={14} /> Delete Product
+              </button>
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={closeModals}
+                  className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-md transition-colors"
+                >
+                  Discard
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 text-xs font-semibold text-white bg-[#0B192C] hover:bg-[#132d4e] rounded-md shadow-sm transition-colors"
+                >
+                  Save Changes
+                </button>
+              </div>
             </div>
           </form>
         </div>

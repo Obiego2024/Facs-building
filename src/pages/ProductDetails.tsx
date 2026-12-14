@@ -1,4 +1,5 @@
 import { useParams, Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, MessageCircle, PackageCheck } from 'lucide-react';
 import { useProducts } from '../context/ProductContext';
@@ -39,8 +40,6 @@ export default function ProductDetails() {
   const related = products?.filter((x) => x.category === p.category && x.id !== p.id).slice(0, 3) || [];
   const images = getProductImages(p);
   const selectedImage = images[Math.min(selectedImageIndex, images.length - 1)];
-  const isPriceHidden = p.contactForPrice || p.price == null;
-
   return (
     <main className="max-w-7xl mx-auto px-5 py-12 md:py-16">
       {/* Breadcrumb Navigation */}
@@ -141,7 +140,7 @@ export default function ProductDetails() {
 
           {/* Reassurance note */}
           <p className="mt-4 text-xs text-slate-500 flex items-center gap-1.5">
-            <CheckCircle2 size={14} className="text-[#E63946]" /> Available for pickup or delivery from our Awka and Lokoja locations[cite: 1].
+            <CheckCircle2 size={14} className="text-[#E63946]" /> Available for pickup or delivery from our Awka and Lokoja locations.
           </p>
         </div>
       </div>

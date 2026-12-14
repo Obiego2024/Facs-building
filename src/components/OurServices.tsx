@@ -1,4 +1,6 @@
 import React from "react";
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
 
 interface ServiceItem {
   id: string;
@@ -122,8 +124,12 @@ export const OurServices: React.FC = () => {
       {/* Services Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
         {SERVICES_DATA.map((service) => (
-          <div
+          <motion.div
             key={service.id}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.15 }}
+            transition={{ duration: 0.45 }}
             className="bg-gray-50 rounded-xl p-6 border border-gray-200 hover:border-amber-500 hover:shadow-lg transition-all duration-300 flex flex-col justify-between"
           >
             <div>
@@ -158,14 +164,14 @@ export const OurServices: React.FC = () => {
               <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
                 Available In-Store
               </span>
-              <a
-                href="getAQuote"
+              <Link
+                to="/getAQuote"
                 className="text-xs font-medium text-amber-600 hover:text-amber-700 hover:underline"
               >
                 Request Order →
-              </a>
+              </Link>
             </div>
-          </div>
+          </motion.div>
         ))}
       </div>
 
@@ -179,12 +185,12 @@ export const OurServices: React.FC = () => {
             Whether you need specific finishing items or bulk general building materials, contact our sales team today for current price quotes and availability.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <a
-              href="getAQuote"
+            <Link
+              to="/getAQuote"
               className="w-full sm:w-auto bg-[#E63946] hover:bg-[#d62828] text-white font-semibold py-3 px-8 rounded-lg text-sm transition shadow-md"
             >
               Make an Order 
-            </a>
+            </Link>
             <a
               href="tel:+2349076332269"
               className="w-full sm:w-auto bg-white/10 hover:bg-white/20 text-white font-semibold py-3 px-8 rounded-lg text-sm transition border border-white/20"

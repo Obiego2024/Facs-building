@@ -1,4 +1,4 @@
-export const WHATSAPP_NUMBER = "2348108206999";
+export const WHATSAPP_NUMBER = "2348164040273";
 
 // Generate WhatsApp enquiry link
 export const waLink = (msg: string) =>

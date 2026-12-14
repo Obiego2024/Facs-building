@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { motion } from "framer-motion";
 import { Search, PackageSearch } from "lucide-react";
 
 import { CATEGORIES } from "../data/products";
@@ -7,9 +9,32 @@ import ProductGrid from "../components/ProductGrid";
 
 const Products = () => {
   const { products } = useProducts();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const categoryParam = searchParams.get("category");
 
-  const [activeCategory, setActiveCategory] = useState("All Products");
+  const [activeCategory, setActiveCategory] = useState(
+    categoryParam && CATEGORIES.includes(categoryParam) ? categoryParam : "All Products"
+  );
   const [searchTerm, setSearchTerm] = useState("");
+
+  useEffect(() => {
+    document.title = "Products | FACS BUILDINGS";
+  }, []);
+
+  useEffect(() => {
+    setActiveCategory(
+      categoryParam && CATEGORIES.includes(categoryParam) ? categoryParam : "All Products"
+    );
+  }, [categoryParam]);
+
+  const selectCategory = (category: string) => {
+    setActiveCategory(category);
+    if (category === "All Products") {
+      setSearchParams({});
+    } else {
+      setSearchParams({ category });
+    }
+  };
 
   const filteredProducts = useMemo(() => {
     return products.filter((product) => {
@@ -39,7 +64,7 @@ const Products = () => {
             FACS BUILDINGS ENTERPRISES
           </span>
 
-          <h1 className="mb-5 text-4xl font-extrabold md:text-6xl">
+          <h1 className="mb-5 text-4xl text-blue-800 font-extrabold md:text-6xl">
             Our <span className="text-[#E63946]">Products</span>
           </h1>
 
@@ -91,9 +116,10 @@ const Products = () => {
 
           {CATEGORIES.map((category) => (
 
-            <button
+            <motion.button
+              whileTap={{ scale: 0.96 }}
               key={category}
-              onClick={() => setActiveCategory(category)}
+              onClick={() => selectCategory(category)}
               className={`whitespace-nowrap rounded-full px-5 py-3 text-sm font-semibold transition-all ${
                 activeCategory === category
                   ? "bg-[#E63946] text-white shadow-lg shadow-red-500/20"
@@ -101,7 +127,7 @@ const Products = () => {
               }`}
             >
               {category}
-            </button>
+            </motion.button>
 
           ))}
 
